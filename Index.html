@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>人生兴趣图谱 | 发现你的多元世界（可删除系统兴趣版）</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    
+    <!-- Tailwind配置 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#6366f1',
+                        secondary: '#ec4899',
+                        neutral: '#64748b',
+                        light: '#f1f5f9',
+                        dark: '#1e293b'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .tag-transition {
+                transition: all 0.3s ease;
+            }
+            .tag-hover {
+                @apply hover:scale-105 hover:shadow-lg;
+            }
+            .gradient-bg {
+                background: linear-gradient(135deg, var(--tw-gradient-stops));
+            }
+            .tag-unselected {
+                @apply bg-gray-100 text-gray-600 opacity-80;
+            }
+            .tag-selected {
+                @apply bg-primary text-white shadow-md transform scale-105;
+            }
+            .batch-selected {
+                @apply ring-2 ring-red-500;
+            }
+            .checkbox-container {
+                @apply absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 text-white text-xs flex items-center justify-center cursor-pointer;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans text-dark">
+    <!-- 顶部导航 -->
+    <header class="sticky top-0 z-50 bg-white/90 backdrop-blur-sm shadow-sm">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <h1 class="text-xl font-bold text-primary flex items-center">
+                <i class="fa fa-compass mr-2"></i>兴趣图谱
+            </h1>
+            <div class="flex gap-2">
+                <button id="helpBtn" class="p-2 text-neutral hover:text-primary">
+                    <i class="fa fa-question-circle"></i>
+                </button>
+                <button id="saveBtn" class="p-2 text-neutral hover:text-primary">
+                    <i class="fa fa-save"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 py-6">
+        <!-- 步骤指示器 -->
+        <div class="flex justify-between items-center mb-8">
+            <div class="flex-1 flex flex-col items-center">
+                <div class="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center step-active">
+                    <i class="fa fa-check"></i>
+                </div>
+                <p class="text-sm mt-1 text-primary font-medium">兴趣管理</p>
+            </div>
+            <div class="flex-1 h-1 bg-gray-200 relative">
+                <div id="progressBar" class="absolute top-0 left-0 h-full bg-primary" style="width: 0%"></div>
+            </div>
+            <div class="flex-1 flex flex-col items-center">
+                <div class="w-8 h-8 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center step-preview">
+                    2
+                </div>
+                <p class="text-sm mt-1 text-gray-500">预览样式</p>
+            </div>
+            <div class="flex-1 h-1 bg-gray-200 relative">
+                <div id="progressBar2" class="absolute top-0 left-0 h-full bg-primary" style="width: 0%"></div>
+            </div>
+            <div class="flex-1 flex flex-col items-center">
+                <div class="w-8 h-8 rounded-full bg-gray-200 text-gray-500 flex items-center justify-center step-export">
+                    3
+                </div>
+                <p class="text-sm mt-1 text-gray-500">导出分享</p>
+            </div>
+        </div>
+
+        <!-- 步骤内容区 -->
+        <div class="steps-container">
+            <!-- 步骤1：兴趣管理 -->
+            <div id="step1" class="step-content">
+                <div class="mb-6">
+                    <h2 class="text-2xl font-bold mb-2">我的兴趣爱好</h2>
+                    <p class="text-neutral">所有兴趣爱好均会展示，<span class="text-primary font-medium">高亮标签</span>代表你已经尝试过的活动</p>
+                </div>
+
+                <!-- 批量操作工具栏 -->
+                <div class="flex flex-wrap justify-between items-center mb-4 gap-2">
+                    <div class="flex items-center gap-2">
+                        <button id="toggleBatchMode" class="px-3 py-1.5 bg-gray-200 text-gray-700 rounded-lg text-sm hover:bg-gray-300 transition-colors">
+                            <i class="fa fa-check-square-o mr-1"></i>批量操作
+                        </button>
+                        <button id="selectAll" class="px-3 py-1.5 bg-gray-200 text-gray-700 rounded-lg text-sm hover:bg-gray-300 transition-colors hidden">
+                            <i class="fa fa-check mr-1"></i>全选
+                        </button>
+                        <button id="deselectAll" class="px-3 py-1.5 bg-gray-200 text-gray-700 rounded-lg text-sm hover:bg-gray-300 transition-colors hidden">
+                            <i class="fa fa-times mr-1"></i>取消全选
+                        </button>
+                        <button id="deleteSelected" class="px-3 py-1.5 bg-red-500 text-white rounded-lg text-sm hover:bg-red-600 transition-colors hidden" disabled>
+                            <i class="fa fa-trash mr-1"></i>删除所选
+                        </button>
+                    </div>
+                    <span id="selectedCount" class="text-sm text-gray-500 hidden">已选择: <span id="countNum">0</span> 项</span>
+                </div>
+
+                <!-- 分类标签 -->
+                <div class="flex flex-wrap gap-2 mb-6 overflow-x-auto pb-2 scrollbar-hide">
+                    <button class="category-btn active px-4 py-2 rounded-full bg-primary text-white text-sm font-medium" data-category="all">全部</button>
+                    <button class="category-btn px-4 py-2 rounded-full bg-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-300" data-category="sports">运动健身</button>
+                    <button class="category-btn px-4 py-2 rounded-full bg-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-300" data-category="arts">艺术创作</button>
+                    <button class="category-btn px-4 py-2 rounded-full bg-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-300" data-category="outdoor">户外探索</button>
+                    <button class="category-btn px-4 py-2 rounded-full bg-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-300" data-category="entertainment">休闲娱乐</button>
+                    <button class="category-btn px-4 py-2 rounded-full bg-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-300" data-category="culture">文化学习</button>
+                    <button class="category-btn px-4 py-2 rounded-full bg-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-300" data-category="life">生活美学</button>
+                    <button class="category-btn px-4 py-2 rounded-full bg-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-300" data-category="tech">科技数码</button>
+                    <button class="category-btn px-4 py-2 rounded-full bg-gray-200 text-gray-700 text-sm font-medium hover:bg-gray-300" data-category="custom">自定义</button>
+                </div>
+
+                <!-- 兴趣标签网格 -->
+                <div id="tagsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 mb-8">
+                    <!-- 标签将通过JS动态生成 -->
+                </div>
+
+                <!-- 添加自定义兴趣 -->
+                <div class="flex gap-2 mb-8">
+                    <input type="text" id="customTagInput" placeholder="添加自定义兴趣..." class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/50">
+                    <button id="addCustomTag" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors">
+                        <i class="fa fa-plus mr-1"></i>添加
+                    </button>
+                </div>
+
+                <!-- 已选兴趣统计 -->
+                <div class="mb-8 p-4 bg-gray-50 rounded-lg border border-gray-100">
+                    <h3 class="text-lg font-semibold mb-2 flex items-center">
+                        <i class="fa fa-check-circle text-primary mr-2"></i>已尝试兴趣统计
+                    </h3>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div class="bg-white p-3 rounded-lg shadow-sm">
+                            <p class="text-gray-500 text-sm">总兴趣数</p>
+                            <p class="text-2xl font-bold text-primary" id="totalTagsCount">0</p>
+                        </div>
+                        <div class="bg-white p-3 rounded-lg shadow-sm">
+                            <p class="text-gray-500 text-sm">已尝试</p>
+                            <p class="text-2xl font-bold text-secondary" id="triedTagsCount">0</p>
+                        </div>
+                        <div class="bg-white p-3 rounded-lg shadow-sm">
+                            <p class="text-gray-500 text-sm">完成率</p>
+                            <p class="text-2xl font-bold text-green-500" id="completionRate">0%</p>
+                        </div>
+                        <div class="bg-white p-3 rounded-lg shadow-sm">
+                            <p class="text-gray-500 text-sm">自定义</p>
+                            <p class="text-2xl font-bold text-purple-500" id="customTagsCount">0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <button id="toStep2" class="w-full py-3 bg-primary text-white rounded-lg font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                    下一步：选择展示样式
+                </button>
+            </div>
+
+            <!-- 步骤2：选择样式 -->
+            <div id="step2" class="step-content hidden">
+                <div class="mb-6">
+                    <h2 class="text-2xl font-bold mb-2">选择喜欢的展示风格</h2>
+                    <p class="text-neutral">所有兴趣将被展示，已尝试的兴趣会高亮显示</p>
+                </div>
+
+                <!-- 模板选择 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                    <div class="template-card border-2 border-transparent hover:border-primary rounded-xl overflow-hidden shadow-md cursor-pointer transition-all" data-template="modern">
+                        <div class="h-48 bg-gradient-to-br from-blue-50 to-indigo-100 p-4 flex flex-wrap gap-2 items-start justify-start">
+                            <span class="px-3 py-1 bg-primary text-white rounded-full text-sm shadow-md transform scale-105">篮球</span>
+                            <span class="px-3 py-1 bg-gray-100 text-gray-600 rounded-full text-sm">摄影</span>
+                            <span class="px-3 py-1 bg-primary text-white rounded-full text-sm shadow-md transform scale-105">旅行</span>
+                            <span class="px-3 py-1 bg-gray-100 text-gray-600 rounded-full text-sm">绘画</span>
+                            <span class="px-3 py-1 bg-primary text-white rounded-full text-sm shadow-md transform scale-105">阅读</span>
+                            <span class="px-3 py-1 bg-gray-100 text-gray-600 rounded-full text-sm">咖啡</span>
+                        </div>
+                        <div class="p-4">
+                            <h3 class="font-bold text-lg">现代简约风</h3>
+                            <p class="text-gray-500 text-sm">简洁设计，突出已尝试的兴趣</p>
+                        </div>
+                    </div>
+                    
+                    <div class="template-card border-2 border-transparent hover:border-primary rounded-xl overflow-hidden shadow-md cursor-pointer transition-all" data-template="vibrant">
+                        <div class="h-48 bg-gradient-to-br from-purple-900 to-pink-700 p-4 flex flex-wrap gap-2 items-start justify-start">
+                            <span class="px-3 py-1 bg-yellow-400 text-gray-800 rounded-full text-sm shadow-md transform scale-105">篮球</span>
+                            <span class="px-3 py-1 bg-gray-600 text-gray-200 rounded-full text-sm opacity-60">摄影</span>
+                            <span class="px-3 py-1 bg-green-400 text-gray-800 rounded-full text-sm shadow-md transform scale-105">旅行</span>
+                            <span class="px-3 py-1 bg-gray-600 text-gray-200 rounded-full text-sm opacity-60">绘画</span>
+                            <span class="px-3 py-1 bg-blue-400 text-white rounded-full text-sm shadow-md transform scale-105">阅读</span>
+                            <span class="px-3 py-1 bg-gray-600 text-gray-200 rounded-full text-sm opacity-60">咖啡</span>
+                        </div>
+                        <div class="p-4">
+                            <h3 class="font-bold text-lg">活力撞色风</h3>
+                            <p class="text-gray-500 text-sm">鲜艳色彩，高亮已尝试的兴趣</p>
+                        </div>
+                    </div>
+                    
+                    <div class="template-card border-2 border-transparent hover:border-primary rounded-xl overflow-hidden shadow-md cursor-pointer transition-all" data-template="minimal">
+                        <div class="h-48 bg-white p-4 flex flex-wrap gap-2 items-start justify-start border border-gray-100">
+                            <span class="px-3 py-1 bg-gray-800 text-white rounded-full text-sm shadow-md transform scale-105">篮球</span>
+                            <span class="px-3 py-1 bg-gray-200 text-gray-600 rounded-full text-sm">摄影</span>
+                            <span class="px-3 py-1 bg-gray-800 text-white rounded-full text-sm shadow-md transform scale-105">旅行</span>
+                            <span class="px-3 py-1 bg-gray-200 text-gray-600 rounded-full text-sm">绘画</span>
+                            <span class="px-3 py-1 bg-gray-800 text-white rounded-full text-sm shadow-md transform scale-105">阅读</span>
+                            <span class="px-3 py-1 bg-gray-200 text-gray-600 rounded-full text-sm">咖啡</span>
+                        </div>
+                        <div class="p-4">
+                            <h3 class="font-bold text-lg">极简灰白风</h3>
+                            <p class="text-gray-500 text-sm">黑白对比，凸显已尝试的兴趣</p>
+                        </div>
+                    </div>
+                    
+                    <div class="template-card border-2 border-transparent hover:border-primary rounded-xl overflow-hidden shadow-md cursor-pointer transition-all" data-template="pastel">
+                        <div class="h-48 bg-gradient-to-br from-blue-50 to-pink-50 p-4 flex flex-wrap gap-2 items-start justify-start">
+                            <span class="px-3 py-1 bg-blue-400 text-white rounded-full text-sm shadow-md transform scale-105">篮球</span>
+                            <span class="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm opacity-70">摄影</span>
+                            <span class="px-3 py-1 bg-green-400 text-white rounded-full text-sm shadow-md transform scale-105">旅行</span>
+                            <span class="px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm opacity-70">绘画</span>
+                            <span class="px-3 py-1 bg-purple-400 text-white rounded-full text-sm shadow-md transform scale-105">阅读</span>
+                            <span class="px-3 py-1 bg-purple-100 text-purple-800 rounded-full text-sm opacity-70">咖啡</span>
+                        </div>
+                        <div class="p-4">
+                            <h3 class="font-bold text-lg">马卡龙风</h3>
+                            <p class="text-gray-500 text-sm">柔和色调，已尝试兴趣更突出</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex gap-4">
+                    <button id="backToStep1" class="flex-1 py-3 bg-gray-200 text-gray-700 rounded-lg font-medium hover:bg-gray-300 transition-colors">
+                        <i class="fa fa-arrow-left mr-1"></i>返回
+                    </button>
+                    <button id="toStep3" class="flex-1 py-3 bg-primary text-white rounded-lg font-medium hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                        下一步：生成图片
+                    </button>
+                </div>
+            </div>
+
+            <!-- 步骤3：生成与分享 -->
+            <div id="step3" class="step-content hidden">
+                <div class="mb-6">
+                    <h2 class="text-2xl font-bold mb-2">你的兴趣图谱</h2>
+                    <p class="text-neutral">所有兴趣已展示，<span class="text-primary font-medium">高亮标签</span>代表已尝试的活动</p>
+                </div>
+
+                <!-- 图片预览区 -->
+                <div class="mb-8 bg-gray-100 rounded-xl overflow-hidden p-4 md:p-8">
+                    <div id="previewContainer" class="w-full aspect-square max-w-2xl mx-auto rounded-lg overflow-hidden">
+                        <!-- 预览内容将通过JS动态生成 -->
+                    </div>
+                </div>
+
+                <!-- 操作按钮 -->
+                <div class="flex flex-col sm:flex-row gap-4">
+                    <button id="backToStep2" class="flex-1 py-3 bg-gray-200 text-gray-700 rounded-lg font-medium hover:bg-gray-300 transition-colors">
+                        <i class="fa fa-arrow-left mr-1"></i>返回修改
+                    </button>
+                    <button id="downloadImage" class="flex-1 py-3 bg-secondary text-white rounded-lg font-medium hover:bg-secondary/90 transition-colors">
+                        <i class="fa fa-download mr-1"></i>保存图片
+                    </button>
+                    <button id="shareImage" class="flex-1 py-3 bg-green-500 text-white rounded-lg font-medium hover:bg-green-600 transition-colors">
+                        <i class="fa fa-share-alt mr-1"></i>分享
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 底部信息 -->
+    <footer class="bg-white border-t border-gray-200 mt-12 py-6">
+        <div class="container mx-auto px-4 text-center text-gray-500 text-sm">
+            <p>兴趣图谱生成工具 &copy; 2023</p>
+            <p class="mt-1">用兴趣描绘多彩人生</p>
+        </div>
+    </footer>
+
+    <!-- 帮助弹窗 -->
+    <div id="helpModal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-xl max-w-md w-full mx-4 p-6 max-h-[80vh] overflow-y-auto">
+            <div class="flex justify-between items中心 mb-4">
+                <h3 class="text-xl font-bold">使用帮助</h3>
+                <button id="closeHelp" class="text-gray-500 hover:text-gray-700">
+                    <i class="fa fa-times text-xl"></i>
+                </button>
+            </div>
+            <div class="space-y-4 text-gray-700">
+                <div>
+                    <h4 class="font-semibold">1. 兴趣管理</h4>
+                    <p>点击兴趣标签可切换“已尝试”状态（高亮显示）。</p>
+                </div>
+                <div>
+                    <h4 class="font-semibold">2. 删除功能</h4>
+                    <p>点击“批量操作”开启删除模式，可单个选择或全选后删除兴趣（包含系统兴趣）。</p>
+                </div>
+                <div>
+                    <h4 class="font-semibold">3. 选择样式</h4>
+                    <p>在四种风格模板中选择你喜欢的展示效果，已尝试兴趣会高亮显示。</p>
+                </div>
+                <div>
+                    <h4 class="font-semibold">4. 生成分享</h4>
+                    <p>生成图片后可以保存到本地或分享给朋友。</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 兴趣数据
+        const interests = {
+            sports: [
+                '长板', '篮球', '足球', '冲浪', '拳击', '羽毛球', '乒乓球', 
+                '棒球', '网球', '跳绳', '蛙泳', '骑行', '散打', '自由搏击', 
+                '泰拳', '跆拳道', '骑马', '射箭', '潜水', '蝶泳', '自由泳',
+                '瑜伽', '健身', '普拉提', '攀岩', '滑雪', '蹦极'
+            ],
+            arts: [
+                '书法', '架子鼓', '电吉他', '吉他', '钢琴', '非洲鼓', 
+                '手风琴', '绘画', '板绘', '插画', '陶艺', '雕塑', 
+                '摄影', '剪辑', '修图', '手工', '插花', '服装设计'
+            ],
+            outdoor: [
+                '自驾游', '徒步', '重装徒步', '爬山', '越野卡丁车', 
+                '露营', '野炊', '溯溪', '漂流', '探险', '骑行', '航海'
+            ],
+            entertainment: [
+                'AR游戏', '真人CS', '密室', '游乐园', '台球', '扑克牌', 
+                '麻将', '蹦迪', '清吧', '夜游', '看展', '脱口秀', 
+                '电影', '音乐会', '演唱会', 'KTV', '桌游', '剧本杀'
+            ],
+            culture: [
+                '日语', '韩语', '小语种', '读书会', '哲学', '中医', 
+                '诗歌', '写作', '历史', '心理学', '人类学', '社会学'
+            ],
+            life: [
+                '汉服', '养宠物', '种花', '种绿植', '采摘', '义工', 
+                '烘焙', '咖啡', '做饭', '冷食', '调酒', '美甲', '串珠', 
+                '热缩片', '手帐', '钩针', '刻章', '塔罗牌', '看展', '胶片'
+            ],
+            tech: [
+                '编程', '人工智能', 'VR', '无人机', '3D打印', '电子DIY',
+                '智能家居', '数码测评', '游戏开发', '区块链'
+            ],
+            custom: []
+        };
+
+        // 全局变量
+        let selectedTags = []; // 已尝试的兴趣
+        let currentTemplate = '';
+        let batchMode = false; // 批量操作模式
+        let batchSelectedTags = []; // 批量选择的标签
+
+        // DOM元素
+        const tagsGrid = document.getElementById('tagsGrid');
+        const customTagInput = document.getElementById('customTagInput');
+        const addCustomTagBtn = document.getElementById('addCustomTag');
+        const categoryBtns = document.querySelectorAll('.category-btn');
+        const toStep2Btn = document.getElementById('toStep2');
+        const backToStep1Btn = document.getElementById('backToStep1');
+        const toStep3Btn = document.getElementById('toStep3');
+        const backToStep2Btn = document.getElementById('backToStep2');
+        const downloadImageBtn = document.getElementById('downloadImage');
+        const shareImageBtn = document.getElementById('shareImage');
+        const templateCards = document.querySelectorAll('.template-card');
+        const previewContainer = document.getElementById('previewContainer');
+        const progressBar = document.getElementById('progressBar');
+        const progressBar2 = document.getElementById('progressBar2');
+        const helpBtn = document.getElementById('helpBtn');
+        const helpModal = document.getElementById('helpModal');
+        const closeHelpBtn = document.getElementById('closeHelp');
+        const saveBtn = document.getElementById('saveBtn');
+        // 批量操作元素
+        const toggleBatchModeBtn = document.getElementById('toggleBatchMode');
+        const selectAllBtn = document.getElementById('selectAll');
+        const deselectAllBtn = document.getElementById('deselectAll');
+        const deleteSelectedBtn = document.getElementById('deleteSelected');
+        const selectedCountEl = document.getElementById('selectedCount');
+        const countNumEl = document.getElementById('countNum');
+        // 统计数据元素
+        const totalTagsCountEl = document.getElementById('totalTagsCount');
+        const triedTagsCountEl = document.getElementById('triedTagsCount');
+        const completionRateEl = document.getElementById('completionRate');
+        const customTagsCountEl = document.getElementById('customTagsCount');
+
+        // 初始化页面
+        function init() {
+            renderTags('all');
+            updateStatistics();
+            loadSavedData();
+            setupEventListeners();
+            toStep2Btn.disabled = false;
+        }
+
+        // 渲染标签
+        function renderTags(category) {
+            tagsGrid.innerHTML = '';
+            
+            if (category === 'all') {
+                Object.keys(interests).forEach(cat => {
+                    interests[cat].forEach(tag => {
+                        addTagToGrid(tag, cat);
+                    });
+                });
+            } else {
+                interests[category].forEach(tag => {
+                    addTagToGrid(tag, category);
+                });
+            }
+            
+            if (batchMode) {
+                showBatchCheckboxes();
+            }
+        }
+
+        // 添加标签到网格
+        function addTagToGrid(tag, category) {
+            const isSelected = selectedTags.includes(tag);
+            const tagEl = document.createElement('div');
+            tagEl.className = `tag-transition tag-hover px-3 py-2 rounded-lg text-sm cursor-pointer ${isSelected ? 'tag-selected' : 'tag-unselected'} relative`;
+            tagEl.textContent = tag;
+            tagEl.dataset.tag = tag;
+            tagEl.dataset.category = category;
+            // 是否系统标签（信息保留，但不限制删除）
+            const isSystemTag = category !== 'custom';
+            tagEl.dataset.system = isSystemTag;
+            
+            tagEl.addEventListener('click', (e) => {
+                if (e.target.classList.contains('checkbox-container')) return;
+                if (batchMode) {
+                    toggleBatchSelection(tag);
+                } else {
+                    toggleTag(tag);
+                }
+            });
+            
+            tagsGrid.appendChild(tagEl);
+        }
+
+        // 添加自定义标签
+        function addCustomTag() {
+            const tagText = customTagInput.value.trim();
+            if (!tagText) {
+                alert('请输入兴趣名称');
+                return;
+            }
+            let tagExists = false;
+            Object.keys(interests).forEach(category => {
+                if (interests[category].includes(tagText)) {
+                    tagExists = true;
+                }
+            });
+            if (tagExists) {
+                alert('该兴趣已存在');
+                return;
+            }
+            interests.custom.push(tagText);
+            customTagInput.value = '';
+            const activeCategory = document.querySelector('.category-btn.active').dataset.category;
+            renderTags(activeCategory);
+            updateStatistics();
+            if (activeCategory === 'custom') {
+                const newTagEl = document.querySelector(`[data-tag="${tagText}"]`);
+                if (newTagEl) newTagEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+            saveData();
+        }
+
+        // ======== 批量相关：允许所有标签被选择/删除 ========
+        function showBatchCheckboxes() {
+            document.querySelectorAll('#tagsGrid > div').forEach(el => {
+                if (!el.querySelector('.checkbox-container')) {
+                    const checkbox = document.createElement('span');
+                    checkbox.className = 'checkbox-container';
+                    checkbox.innerHTML = batchSelectedTags.includes(el.dataset.tag) ? '✓' : '';
+                    checkbox.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        toggleBatchSelection(el.dataset.tag);
+                    });
+                    el.appendChild(checkbox);
+                } else {
+                    const checkbox = el.querySelector('.checkbox-container');
+                    checkbox.innerHTML = batchSelectedTags.includes(el.dataset.tag) ? '✓' : '';
+                }
+            });
+        }
+
+        function hideBatchCheckboxes() {
+            document.querySelectorAll('.checkbox-container').forEach(checkbox => checkbox.remove());
+        }
+
+        function toggleBatchSelection(tag) {
+            const tagEl = document.querySelector(`[data-tag="${tag}"]`);
+            if (!tagEl) return;
+            const index = batchSelectedTags.indexOf(tag);
+            if (index > -1) {
+                batchSelectedTags.splice(index, 1);
+                tagEl.classList.remove('batch-selected');
+            } else {
+                batchSelectedTags.push(tag);
+                tagEl.classList.add('batch-selected');
+            }
+            updateBatchSelectionUI();
+        }
+
+        function updateBatchSelectionUI() {
+            document.querySelectorAll('#tagsGrid > div').forEach(el => {
+                const checkbox = el.querySelector('.checkbox-container');
+                if (checkbox) {
+                    checkbox.innerHTML = batchSelectedTags.includes(el.dataset.tag) ? '✓' : '';
+                    if (batchSelectedTags.includes(el.dataset.tag)) el.classList.add('batch-selected');
+                    else el.classList.remove('batch-selected');
+                }
+            });
+            countNumEl.textContent = batchSelectedTags.length;
+            deleteSelectedBtn.disabled = batchSelectedTags.length === 0;
+        }
+
+        function selectAllVisibleTags() {
+            batchSelectedTags = [];
+            document.querySelectorAll('#tagsGrid > div').forEach(el => {
+                batchSelectedTags.push(el.dataset.tag);
+                el.classList.add('batch-selected');
+            });
+            updateBatchSelectionUI();
+        }
+
+        function deselectAllTags() {
+            batchSelectedTags = [];
+            document.querySelectorAll('.batch-selected').forEach(el => el.classList.remove('batch-selected'));
+            updateBatchSelectionUI();
+        }
+
+        function deleteSelectedTags() {
+            if (batchSelectedTags.length === 0) return;
+            if (confirm(`确定要删除这 ${batchSelectedTags.length} 个兴趣标签吗？`)) {
+                batchSelectedTags.forEach(tag => {
+                    // 从所有分类删除
+                    Object.keys(interests).forEach(category => {
+                        const idx = interests[category].indexOf(tag);
+                        if (idx > -1) interests[category].splice(idx, 1);
+                    });
+                    // 从“已尝试”中移除
+                    const selectedIndex = selectedTags.indexOf(tag);
+                    if (selectedIndex > -1) selectedTags.splice(selectedIndex, 1);
+                });
+                batchSelectedTags = [];
+                const activeCategory = document.querySelector('.category-btn.active').dataset.category;
+                renderTags(activeCategory);
+                updateStatistics();
+                saveData();
+                alert('已成功删除所选兴趣标签');
+            }
+        }
+
+        function toggleBatchMode() {
+            batchMode = !batchMode;
+            if (batchMode) {
+                toggleBatchModeBtn.innerHTML = '<i class="fa fa-times mr-1"></i>退出批量';
+                toggleBatchModeBtn.classList.remove('bg-gray-200', 'text-gray-700');
+                toggleBatchModeBtn.classList.add('bg-red-500', 'text-white');
+                selectAllBtn.classList.remove('hidden');
+                deselectAllBtn.classList.remove('hidden');
+                deleteSelectedBtn.classList.remove('hidden');
+                selectedCountEl.classList.remove('hidden');
+                showBatchCheckboxes();
+            } else {
+                toggleBatchModeBtn.innerHTML = '<i class="fa fa-check-square-o mr-1"></i>批量操作';
+                toggleBatchModeBtn.classList.remove('bg-red-500', 'text-white');
+                toggleBatchModeBtn.classList.add('bg-gray-200', 'text-gray-700');
+                selectAllBtn.classList.add('hidden');
+                deselectAllBtn.classList.add('hidden');
+                deleteSelectedBtn.classList.add('hidden');
+                selectedCountEl.classList.add('hidden');
+                hideBatchCheckboxes();
+                document.querySelectorAll('.batch-selected').forEach(el => el.classList.remove('batch-selected'));
+                batchSelectedTags = [];
+            }
+        }
+
+        // 切换标签选择状态（已尝试/未尝试）
+        function toggleTag(tag) {
+            const index = selectedTags.indexOf(tag);
+            const tagEl = document.querySelector(`[data-tag="${tag}"]`);
+            if (index > -1) {
+                selectedTags.splice(index, 1);
+                if (tagEl) { tagEl.classList.remove('tag-selected'); tagEl.classList.add('tag-unselected'); }
+            } else {
+                selectedTags.push(tag);
+                if (tagEl) { tagEl.classList.remove('tag-unselected'); tagEl.classList.add('tag-selected'); }
+            }
+            updateStatistics();
+            saveData();
+        }
+
+        // 统计
+        function updateStatistics() {
+            let totalTags = 0;
+            Object.keys(interests).forEach(category => totalTags += interests[category].length);
+            const triedTags = selectedTags.length;
+            const completionRate = totalTags > 0 ? Math.round((triedTags / totalTags) * 100) : 0;
+            const customTags = interests.custom.length;
+            totalTagsCountEl.textContent = totalTags;
+            triedTagsCountEl.textContent = triedTags;
+            completionRateEl.textContent = `${completionRate}%`;
+            customTagsCountEl.textContent = customTags;
+        }
+
+        // 保存数据
+        function saveData() {
+            const data = { selectedTags, interests };
+            localStorage.setItem('interestMapData', JSON.stringify(data));
+        }
+
+        // 加载数据（包含所有分类）
+        function loadSavedData() {
+            const savedData = localStorage.getItem('interestMapData');
+            if (savedData) {
+                try {
+                    const data = JSON.parse(savedData);
+                    if (Array.isArray(data.selectedTags)) selectedTags = data.selectedTags;
+                    if (data.interests && typeof data.interests === 'object') {
+                        Object.keys(interests).forEach(category => {
+                            if (Array.isArray(data.interests[category])) {
+                                interests[category] = data.interests[category];
+                            }
+                        });
+                    }
+                    updateStatistics();
+                } catch (e) {
+                    console.error('加载保存的数据失败:', e);
+                }
+            }
+        }
+
+        // 事件监听
+        function setupEventListeners() {
+            // 分类切换
+            categoryBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    categoryBtns.forEach(b => {
+                        b.classList.remove('active', 'bg-primary', 'text-white');
+                        b.classList.add('bg-gray-200', 'text-gray-700');
+                    });
+                    btn.classList.add('active', 'bg-primary', 'text-white');
+                    btn.classList.remove('bg-gray-200', 'text-gray-700');
+                    renderTags(btn.dataset.category);
+                });
+            });
+
+            // 添加自定义
+            addCustomTagBtn.addEventListener('click', addCustomTag);
+            customTagInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') addCustomTag(); });
+
+            // 批量操作
+            toggleBatchModeBtn.addEventListener('click', toggleBatchMode);
+            selectAllBtn.addEventListener('click', selectAllVisibleTags);
+            deselectAllBtn.addEventListener('click', deselectAllTags);
+            deleteSelectedBtn.addEventListener('click', deleteSelectedTags);
+
+            // 步骤导航
+            toStep2Btn.addEventListener('click', () => {
+                document.getElementById('step1').classList.add('hidden');
+                document.getElementById('step2').classList.remove('hidden');
+                progressBar.style.width = '100%';
+                document.querySelector('.step-preview').classList.remove('bg-gray-200', 'text-gray-500');
+                document.querySelector('.step-preview').classList.add('bg-primary', 'text-white');
+            });
+            backToStep1Btn.addEventListener('click', () => {
+                document.getElementById('step2').classList.add('hidden');
+                document.getElementById('step1').classList.remove('hidden');
+                progressBar.style.width = '0%';
+                document.querySelector('.step-preview').classList.add('bg-gray-200', 'text-gray-500');
+                document.querySelector('.step-preview').classList.remove('bg-primary', 'text-white');
+            });
+
+            // 模板选择
+            templateCards.forEach(card => {
+                card.addEventListener('click', () => {
+                    templateCards.forEach(c => c.classList.remove('border-primary'));
+                    card.classList.add('border-primary');
+                    currentTemplate = card.dataset.template;
+                    toStep3Btn.disabled = false;
+                });
+            });
+
+            toStep3Btn.addEventListener('click', () => {
+                if (!currentTemplate) return;
+                document.getElementById('step2').classList.add('hidden');
+                document.getElementById('step3').classList.remove('hidden');
+                progressBar2.style.width = '100%';
+                document.querySelector('.step-export').classList.remove('bg-gray-200', 'text-gray-500');
+                document.querySelector('.step-export').classList.add('bg-primary', 'text-white');
+                generatePreview();
+            });
+            backToStep2Btn.addEventListener('click', () => {
+                document.getElementById('step3').classList.add('hidden');
+                document.getElementById('step2').classList.remove('hidden');
+                progressBar2.style.width = '0%';
+                document.querySelector('.step-export').classList.add('bg-gray-200', 'text-gray-500');
+                document.querySelector('.step-export').classList.remove('bg-primary', 'text-white');
+            });
+
+            // 下载与分享
+            downloadImageBtn.addEventListener('click', () => {
+                html2canvas(document.getElementById('previewContainer')).then(canvas => {
+                    const link = document.createElement('a');
+                    link.download = '我的兴趣图谱.png';
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                });
+            });
+            shareImageBtn.addEventListener('click', () => {
+                alert('分享功能已触发，实际项目中可集成分享到社交媒体的API');
+            });
+
+            // 帮助弹窗
+            helpBtn.addEventListener('click', () => helpModal.classList.remove('hidden'));
+            closeHelpBtn.addEventListener('click', () => helpModal.classList.add('hidden'));
+            helpModal.addEventListener('click', (e) => { if (e.target === helpModal) helpModal.classList.add('hidden'); });
+
+            // 保存按钮
+            saveBtn.addEventListener('click', () => { saveData(); alert('数据已保存'); });
+        }
+
+        // 生成预览
+        function generatePreview() {
+            const allTags = [];
+            Object.keys(interests).forEach(category => interests[category].forEach(tag => allTags.push(tag)));
+
+            let containerClass = '';
+            let selectedClass = '';
+            let unselectedClass = '';
+
+            switch (currentTemplate) {
+                case 'modern':
+                    containerClass = 'bg-gradient-to-br from-blue-50 to-indigo-100 p-6';
+                    selectedClass = 'bg-primary text-white shadow-md transform scale-105';
+                    unselectedClass = 'bg-gray-100 text-gray-600';
+                    break;
+                case 'vibrant':
+                    containerClass = 'bg-gradient-to-br from-purple-900 to-pink-700 p-6';
+                    selectedClass = 'bg-yellow-400 text-gray-800 shadow-md transform scale-105';
+                    unselectedClass = 'bg-gray-600 text-gray-200 opacity-60';
+                    break;
+                case 'minimal':
+                    containerClass = 'bg-white border border-gray-100 p-6';
+                    selectedClass = 'bg-gray-800 text白色 shadow-md transform scale-105';
+                    unselectedClass = 'bg-gray-200 text-gray-600';
+                    break;
+                case 'pastel':
+                    containerClass = 'bg-gradient-to-br from-blue-50 to-pink-50 p-6';
+                    selectedClass = 'bg-blue-400 text-white shadow-md transform scale-105';
+                    unselectedClass = 'bg-blue-100 text-blue-800 opacity-70';
+                    break;
+            }
+
+            let previewHtml = `<div class="${containerClass} w-full h-full rounded-lg flex flex-wrap gap-2 overflow-auto">`;
+            allTags.forEach(tag => {
+                const isSelected = selectedTags.includes(tag);
+                previewHtml += `<span class="px-3 py-1.5 rounded-full text-sm tag-transition ${isSelected ? selectedClass : unselectedClass}">${tag}</span>`;
+            });
+            previewHtml += `</div>`;
+            previewContainer.innerHTML = previewHtml;
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
